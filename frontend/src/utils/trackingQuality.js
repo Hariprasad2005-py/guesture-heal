@@ -1,14 +1,23 @@
 // Tracking-quality monitor. Feed it one pose result per frame; read summary() at session end.
-// Judge line: "every session report carries a data-quality flag, so we never trust bad tracking."
+// Accepts GestureHeal's named-landmark object ({leftShoulder:{x,y,visibility}, ...}) or a MediaPipe array.
+const DEFAULT_KEYS = ['leftShoulder', 'rightShoulder', 'leftElbow', 'rightElbow', 'leftWrist', 'rightWrist'];
+const DEFAULT_IDX = [11, 12, 13, 14, 15, 16];
+
+function pick(lm, keys) {
+  if (!lm) return [];
+  if (Array.isArray(lm)) return DEFAULT_IDX.map(i => lm[i]).filter(p => p && typeof p.x === 'number');
+  let pts = (keys || DEFAULT_KEYS).map(k => lm[k]).filter(p => p && typeof p.x === 'number');
+  if (!pts.length) pts = Object.values(lm).filter(p => p && typeof p === 'object' && typeof p.x === 'number');   // unknown key names: use all points
+  return pts;
+}
+
 export function createQualityMonitor(opts = {}) {
   const minVis = opts.minVisibility ?? 0.5;
   let frames = 0, valid = 0, visSum = 0, jitterSum = 0, jitterN = 0, prev = null;
   return {
-    // landmarks: MediaPipe array (or null/undefined when no person detected)
-    push(landmarks, keyIdx = [11, 12, 13, 14, 15, 16]) {
+    push(landmarks, keys) {
       frames++;
-      if (!landmarks || !landmarks.length) { prev = null; return; }
-      const pts = keyIdx.map(i => landmarks[i]).filter(Boolean);
+      const pts = pick(landmarks, keys);
       if (!pts.length) { prev = null; return; }
       const vis = pts.reduce((s, p) => s + (p.visibility ?? 1), 0) / pts.length;
       visSum += vis;
@@ -25,7 +34,8 @@ export function createQualityMonitor(opts = {}) {
       const meanVis = frames ? visSum / frames : 0;
       const jitter = jitterN ? jitterSum / jitterN : 0;
       let flag = 'good';
-      if (validPct < 70 || meanVis < 0.5) flag = 'poor';
+      if (frames < 30) flag = 'unknown';
+      else if (validPct < 70 || meanVis < 0.5) flag = 'poor';
       else if (validPct < 85 || jitter > 0.04) flag = 'fair';
       return {
         frames, validPct: +validPct.toFixed(1), meanVisibility: +meanVis.toFixed(2),
