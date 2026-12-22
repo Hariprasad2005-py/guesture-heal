@@ -114,7 +114,14 @@ export default function ArmGameFrame({ meta, onSessionEnd, patientId, gameId, ch
 
   const qualityRef = useRef(null);
   if (!qualityRef.current) qualityRef.current = createQualityMonitor();
-  const { isActive } = useMediaPipeUpperBody({ videoRef, onPoseUpdate: (d) => { poseRef.current = d; if (activeRef.current) qualityRef.current.push(d?.raw); setPoseData(d); } });
+  // Wrist path while the game is active (for the movement-analytics panel). Capped so it cannot grow forever.
+  const trajRef = useRef([]);
+  const recordWrist = (raw) => {
+    const w = armRef.current === "left" ? raw?.leftWrist : raw?.rightWrist;
+    if (!w || (w.visibility ?? 0) < 0.5 || trajRef.current.length > 9000) return;
+    trajRef.current.push({ t: performance.now() / 1000, x: w.x, y: w.y });
+  };
+  const { isActive } = useMediaPipeUpperBody({ videoRef, onPoseUpdate: (d) => { poseRef.current = d; if (activeRef.current) { qualityRef.current.push(d?.raw); recordWrist(d?.raw); } setPoseData(d); } });
   const guidance = usePostureGuidance(poseData);
   const { papsScore, isPainDetected, resetPainState } = useFacialPainDetection({ videoRef });
   const telemetry = useSessionTelemetry(patientId, gameId);
@@ -359,6 +366,8 @@ export default function ArmGameFrame({ meta, onSessionEnd, patientId, gameId, ch
     };
     return (
       <SessionSummary
+        trackingQuality={qualityRef.current.summary()}
+        trajectory={trajRef.current}
         sessionData={sessionData}
         gameName={meta.name}
         gameId={gameId}

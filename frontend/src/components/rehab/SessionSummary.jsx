@@ -1,6 +1,9 @@
 // frontend/src/components/rehab/SessionSummary.jsx
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import PainCheckIn from './PainCheckIn';
+import { getPainLog } from '../../utils/painLog';
+import ResearchInsights from '../research/ResearchInsights';
 import { Trophy, Target, Activity, TrendingUp, Clock, Zap, Shield, Timer } from 'lucide-react';
 import MetricsChart from './MetricsChart';
 import { useAppStore } from '../../store/appStore';
@@ -40,6 +43,8 @@ const KEYS_SHOWN_AS_DEDICATED_STATS = ['paps', 'avgResponseTimeSeconds', 'bestCo
 export default function SessionSummary({
   sessionData,
   onSaveReport,
+  trackingQuality,
+  trajectory,
   onFinish,
   gameName,
   gameId,
@@ -55,6 +60,18 @@ export default function SessionSummary({
   // console.error-and-continue.
   const [discardInfo, setDiscardInfo] = React.useState(null);
   const [saveError, setSaveError] = React.useState(null);
+  // After-session pain check-in (0-10). The "before" value was logged when the game opened.
+  const painPid = sessionData?.patientId || patientId || 'guest';
+  const painGame = sessionData?.gameId || gameId;
+  const [painAfter, setPainAfter] = React.useState(null);
+  const painBefore = (() => {
+    try {
+      const l = getPainLog(painPid).filter((r) => r.gameId === painGame && r.phase === 'before');
+      return l.length ? l[l.length - 1].score : null;
+    } catch { return null; }
+  })();
+  const TQ_COLOR = { good: 'text-emerald-400', fair: 'text-amber-400', poor: 'text-red-400' };
+  const TQ_LABEL = { good: 'Good', fair: 'Fair', poor: 'Poor', unknown: 'Not enough data' };
 
   const handleSaveAndViewReport = async () => {
     setSaving(true);
@@ -278,6 +295,44 @@ export default function SessionSummary({
               ))}
           </div>
         </div>
+      )}
+
+      {(trackingQuality || painAfter !== null) && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+          {trackingQuality && (
+            <div className="rounded-xl border border-slate-700 bg-slate-900 p-4">
+              <div className="text-xs font-bold uppercase tracking-wide text-slate-400">Tracking quality</div>
+              <div className={`text-2xl font-black ${TQ_COLOR[trackingQuality.flag] || 'text-slate-300'}`}>
+                {TQ_LABEL[trackingQuality.flag] || trackingQuality.flag}
+              </div>
+              <div className="text-xs mt-1 text-slate-400">{trackingQuality.validPct}% of frames well tracked</div>
+              {trackingQuality.note && <div className="text-xs mt-1 font-semibold text-amber-400">{trackingQuality.note}</div>}
+            </div>
+          )}
+          {painAfter !== null && (
+            <div className="rounded-xl border border-slate-700 bg-slate-900 p-4">
+              <div className="text-xs font-bold uppercase tracking-wide text-slate-400">Pain check-in (0-10)</div>
+              <div className="text-2xl font-black text-white">
+                {painBefore ?? '-'} <span className="text-slate-500">to</span> {painAfter}
+              </div>
+              {painBefore !== null && painAfter - painBefore >= 3 && (
+                <div className="text-xs mt-1 font-semibold text-amber-400">Pain rose by 3 or more: consider lowering intensity next time.</div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+      {painAfter === null && (
+        <PainCheckIn phase="after" before={painBefore} patientId={painPid} gameId={painGame} onDone={setPainAfter} />
+      )}
+
+      {trajectory && trajectory.length > 60 && (
+        <details className="mb-6 rounded-xl border border-slate-700 bg-slate-900 p-3">
+          <summary className="cursor-pointer text-sm font-bold text-slate-200">Movement analytics (research view)</summary>
+          <div className="mt-3 rounded-xl bg-slate-100">
+            <ResearchInsights pts={trajectory} title="This session" />
+          </div>
+        </details>
       )}
 
       {/* Action Buttons */}
