@@ -1,4 +1,4 @@
-// Tracking-quality monitor. Feed it one pose result per frame; read summary() at session end.
+﻿// Tracking-quality monitor. Feed it one pose result per frame; read summary() at session end.
 // Accepts GestureHeal's named-landmark object ({leftShoulder:{x,y,visibility}, ...}) or a MediaPipe array.
 const DEFAULT_KEYS = ['leftShoulder', 'rightShoulder', 'leftElbow', 'rightElbow', 'leftWrist', 'rightWrist'];
 const DEFAULT_IDX = [11, 12, 13, 14, 15, 16];
