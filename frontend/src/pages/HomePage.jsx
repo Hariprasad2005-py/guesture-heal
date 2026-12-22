@@ -340,7 +340,7 @@ const RoleModal = ({ showRoleModal, setShowRoleModal }) => {
     same eyebrow → headline → body pattern.
   ────────────────────────────────────────────────────────────────────────── */
 
-const NAV_LINKS = ['Home', 'Services', 'How It Works', 'AI Technology', 'Testimonials', 'FAQ', 'Contact'];
+const NAV_LINKS = ['Home', 'Services', 'How It Works', 'AI Technology', 'FAQ', 'Contact'];
 const anchor = (l) => `#${l.toLowerCase().replace(/\s+/g, '-')}`;
 
 const SectionHead = ({ eyebrow, title, body, center = false }) => (
@@ -421,7 +421,7 @@ const HomePage = () => {
       <DashboardPreview />
       <Conditions />
       <Statistics />
-      <Testimonials />
+      
       <FAQ activeFaq={activeFaq} setActiveFaq={setActiveFaq} />
       <CTA setShowRoleModal={setShowRoleModal} />
       <Footer />
@@ -573,7 +573,7 @@ const Hero = ({ setShowRoleModal, onVideoComplete }) => {
           >
             <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#FFD8C7] text-[12.5px] font-semibold text-[#0E6666] shadow-sm">
               <Sparkles className="w-3.5 h-3.5 text-[#1A9594]" />
-              AI-assisted physiotherapy, supervised by clinicians
+              Webcam-assisted physiotherapy, supervised by clinicians
             </span>
 
 
@@ -1022,7 +1022,7 @@ const CTA = ({ setShowRoleModal }) => (
         <div className="relative max-w-2xl">
           <h2 className="text-3xl sm:text-5xl font-bold tracking-tight text-white leading-[1.1] mb-5">Ready to begin?</h2>
           <p className="text-lg text-white/80 mb-10 max-w-md leading-relaxed">
-            A free assessment takes five minutes and gives you a personalized recovery plan the same day.
+            A  assessment takes five minutes and gives you a personalized recovery plan the same day.
           </p>
           <div className="flex flex-wrap gap-4">
             <motion.button
@@ -1031,7 +1031,7 @@ const CTA = ({ setShowRoleModal }) => (
               onClick={() => setShowRoleModal(true)}
               className="px-7 py-3.5 text-[15px] font-semibold bg-white text-[#0C3C44] rounded-xl shadow-lg shadow-black/20 flex items-center gap-2"
             >
-              Start free assessment <ArrowUpRight className="w-4 h-4" />
+              Start assessment <ArrowUpRight className="w-4 h-4" />
             </motion.button>
             <button className="px-7 py-3.5 text-[15px] font-semibold text-white border border-white/40 rounded-xl hover:bg-white/10 transition-colors">
               Book a consultation
