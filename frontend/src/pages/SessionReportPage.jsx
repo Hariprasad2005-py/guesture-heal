@@ -6,6 +6,7 @@ import { generatePDFReport } from "../utils/reportGenerator";
 import { useAppStore } from "../store/appStore";
 import { Trophy, Target, Repeat, Clock, Download, Loader2, ArrowRight, Home } from "lucide-react";
 import toast from "react-hot-toast";
+import { downloadCsv } from "../utils/exportReport";
 
 // Different games report slightly different summary shapes (CloudReach:
 // {score, accuracy, reps, successes, misses, maxReach}; CatchFlex/CanvasAir:
@@ -298,6 +299,12 @@ const [canonicalSession, setCanonicalSession] = useState(null);
     }
   }
 
+  const tq = canonicalSession?.gameSpecific?.trackingQuality || state?.gameSpecific?.trackingQuality || null;
+  const painB = state?.painBefore ?? null;
+  const painA = state?.painAfter ?? null;
+  const tqStyle = { good: "bg-emerald-50 text-emerald-700 border-emerald-200", fair: "bg-amber-50 text-amber-700 border-amber-200", poor: "bg-red-50 text-red-700 border-red-200", unknown: "bg-slate-50 text-slate-600 border-slate-200" };
+  const tqLabel = { good: "Good", fair: "Fair", poor: "Poor", unknown: "Not enough data" };
+
   const reportsLink = isTherapist && resolvedPatientId
     ? `/reports/patient/${resolvedPatientId}`
     : isTherapist
@@ -342,6 +349,42 @@ const [canonicalSession, setCanonicalSession] = useState(null);
           }
           color="purple"
         />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+        {tq && (
+          <div className={`rounded-2xl border p-4 ${tqStyle[tq.flag] || tqStyle.unknown}`}>
+            <div className="text-xs font-bold uppercase tracking-wide opacity-70">Tracking quality</div>
+            <div className="text-2xl font-black">{tqLabel[tq.flag] || tq.flag}</div>
+            <div className="text-xs mt-1 opacity-80">
+              {tq.validPct}% of frames well tracked · avg visibility {tq.meanVisibility}
+            </div>
+            {tq.note && <div className="text-xs mt-1 font-semibold">{tq.note}</div>}
+          </div>
+        )}
+        {painB != null && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-4">
+            <div className="text-xs font-bold uppercase tracking-wide text-slate-500">Pain check-in (0-10)</div>
+            <div className="text-2xl font-black text-slate-900">
+              {painB} <span className="text-slate-400">to</span> {painA ?? "-"}
+            </div>
+            {painA != null && painA - painB >= 3 && (
+              <div className="text-xs mt-1 font-semibold text-amber-700">Pain rose by 3 or more: consider lowering intensity next time.</div>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="text-center mb-8">
+        <button
+          type="button"
+          onClick={() => downloadCsv([{
+            date: new Date().toISOString(), game: display.gameName, score: display.score, rom: display.maxReach,
+            trackingFlag: tq?.flag, validPct: tq?.validPct, painBefore: painB, painAfter: painA,
+          }], "gestureheal_session.csv")}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50"
+        >
+          <Download size={16} /> Download CSV
+        </button>
       </div>
 
       {display.stars != null && display.stars > 0 && (
