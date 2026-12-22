@@ -35,6 +35,8 @@ import { createHandInput, EMPTY_HAND } from "../../utils/handInput";
 import { LEVEL_LOOKS } from "./GameBackdrops";
 import { createArmInput } from "../../utils/armInput";
 import { getPlaysToday } from "../../utils/dailyPlays";
+import { createQualityMonitor } from "../../utils/trackingQuality";
+import { speak, CUES } from "../../utils/voiceCoach";
 
 export const MAX_LEVELS = 10;
 
@@ -110,7 +112,9 @@ export default function ArmGameFrame({ meta, onSessionEnd, patientId, gameId, ch
   }, [meta.trackHandRom]);
   const { isReady: handReady, error: handError } = useHandLandmarks({ videoRef, enabled: !!meta.needsHands, onHands });
 
-  const { isActive } = useMediaPipeUpperBody({ videoRef, onPoseUpdate: (d) => { poseRef.current = d; setPoseData(d); } });
+  const qualityRef = useRef(null);
+  if (!qualityRef.current) qualityRef.current = createQualityMonitor();
+  const { isActive } = useMediaPipeUpperBody({ videoRef, onPoseUpdate: (d) => { poseRef.current = d; if (activeRef.current) qualityRef.current.push(d?.raw); setPoseData(d); } });
   const guidance = usePostureGuidance(poseData);
   const { papsScore, isPainDetected, resetPainState } = useFacialPainDetection({ videoRef });
   const telemetry = useSessionTelemetry(patientId, gameId);
@@ -122,7 +126,7 @@ export default function ArmGameFrame({ meta, onSessionEnd, patientId, gameId, ch
     totalReps: 0,
     onRepComplete: (success, data) => {
       telemetry.recordRep(success, data);
-      if (success) audio.playSuccess(); else audio.playMiss();
+      if (success) { audio.playSuccess(); speak(CUES.good); } else audio.playMiss();
     },
     onSessionComplete: () => finalizeTelemetry(),
   });
@@ -223,7 +227,7 @@ export default function ArmGameFrame({ meta, onSessionEnd, patientId, gameId, ch
       romDegrees: Math.round(maxRomRef.current),
       papsScore,
       difficulty: `Level ${levelRef.current + 1}`,
-      gameSpecific: { movement: move.label, level: levelRef.current + 1, ...extraRef.current, repData },
+      gameSpecific: { movement: move.label, level: levelRef.current + 1, ...extraRef.current, repData, trackingQuality: qualityRef.current.summary() },
     });
   }, [telemetry, hits, misses, accuracy, papsScore, repData, meta.name, move.label]);
 

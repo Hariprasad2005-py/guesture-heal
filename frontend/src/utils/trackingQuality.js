@@ -7,7 +7,7 @@ function pick(lm, keys) {
   if (!lm) return [];
   if (Array.isArray(lm)) return DEFAULT_IDX.map(i => lm[i]).filter(p => p && typeof p.x === 'number');
   let pts = (keys || DEFAULT_KEYS).map(k => lm[k]).filter(p => p && typeof p.x === 'number');
-  if (!pts.length) pts = Object.values(lm).filter(p => p && typeof p === 'object' && typeof p.x === 'number');   // unknown key names: use all points
+  if (!pts.length) pts = Object.values(lm).filter(p => p && typeof p === 'object' && typeof p.x === 'number');
   return pts;
 }
 
