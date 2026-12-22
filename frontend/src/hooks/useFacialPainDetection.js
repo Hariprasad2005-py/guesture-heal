@@ -47,11 +47,11 @@ export default function useFacialPainDetection({ videoRef }) {
         );
         const fileset = await FilesetResolver.forVisionTasks(
           // Adjust to wherever your wasm assets are served from.
-          "/mediapipe/wasm"
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm"
         );
         const landmarker = await FaceLandmarker.createFromOptions(fileset, {
           baseOptions: {
-            modelAssetPath: "/mediapipe/models/face_landmarker.task",
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
             delegate: "GPU",
           },
           outputFaceBlendshapes: true,
