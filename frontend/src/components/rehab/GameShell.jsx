@@ -4,6 +4,7 @@
 import { Pause, Play, X } from "lucide-react";
 import SkeletonOverlay from "./SkeletonOverlay";
 import StageBackdrop, { STAGE_THEMES } from "./StageBackdrop";
+import VoiceToggle from "./VoiceToggle";
 
 export default function GameShell({ offset = 100, theme = 0, dim = 0, backdrop = null, children }) {
   return (
@@ -24,6 +25,7 @@ export function StageTopBar({ children, isPaused, onPause, onResume, onEnd }) {
     <div className="absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-2 border-b border-white/15 bg-slate-950/70 px-3 py-2 backdrop-blur sm:px-5">
       <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs font-semibold text-white sm:text-sm">{children}</div>
       <div className="flex flex-shrink-0 gap-2">
+        <VoiceToggle />
         <button onClick={isPaused ? onResume : onPause} className="rounded-lg bg-white/15 p-2 hover:bg-white/25" aria-label={isPaused ? "Resume" : "Pause"}>
           {isPaused ? <Play size={16} /> : <Pause size={16} />}
         </button>

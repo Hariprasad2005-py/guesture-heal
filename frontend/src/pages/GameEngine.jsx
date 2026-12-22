@@ -22,6 +22,8 @@ import Flight from '../games/Flight';
 import SteadyHand from '../games/SteadyHand';
 import { GAME_IDS, GAME_DISPLAY_NAMES } from '../constants/games';
 import { ArrowLeft, Loader2 } from 'lucide-react';
+import PainCheckIn from '../components/rehab/PainCheckIn';
+import { getPainLog } from '../utils/painLog';
 import { preloadPoseAssets } from '../utils/preloadPose';
 import { ConfirmReplayModal, DoneForTodayModal } from '../components/rehab/ReplayModals';
 import {
@@ -79,6 +81,9 @@ const GameEngine = () => {
   const [gate, setGate] = useState('checking');
   const [playedToday, setPlayedToday] = useState(0);
   const recordedRef = React.useRef(false);
+  // Pain check-in (0-10): asked before the game opens and again after it ends.
+  const [painBefore, setPainBefore] = useState(null);
+  const [pendingNav, setPendingNav] = useState(null);
 
   // TEST MODE — set when the URL contains ?test=1. Passed down to the
   // game so it can skip telemetry/reports and reset state between runs.
@@ -140,6 +145,22 @@ const GameEngine = () => {
     setTimeout(() => setToast(null), 5000);
   }, []);
 
+  // After a real session, ask for the after-game pain score first, then open the report.
+  const finishToReport = useCallback(
+    (opts) => {
+      if (isTestMode) return navigate('/session-report', opts);
+      // The summary screen may already have asked the after-game question; do not ask twice.
+      const log = getPainLog(patientId || 'guest').filter((r) => r.gameId === gameId);
+      const lastBefore = [...log].reverse().find((r) => r.phase === 'before');
+      const lastAfter = [...log].reverse().find((r) => r.phase === 'after');
+      if (lastBefore && lastAfter && lastAfter.at > lastBefore.at) {
+        return navigate('/session-report', { state: { ...opts.state, painBefore: lastBefore.score, painAfter: lastAfter.score } });
+      }
+      return setPendingNav(opts);
+    },
+    [isTestMode, navigate, patientId, gameId]
+  );
+
   const handleSessionEnd = useCallback(
     (data) => {
       const { currentSession } = useAppStore.getState();
@@ -152,7 +173,7 @@ const GameEngine = () => {
       }
       const attempt = getCurrentAttempt(gameId);
 
-      navigate('/session-report', {
+      finishToReport({
         state: {
           gameName,
           gameId,
@@ -164,7 +185,7 @@ const GameEngine = () => {
         },
       });
     },
-    [gameId, gameName, navigate, patientId, isTestMode]
+    [gameId, gameName, navigate, patientId, isTestMode, finishToReport]
   );
 
   if (isLoading) {
@@ -240,13 +261,22 @@ const GameEngine = () => {
             onBack={() => navigate('/games')}
           />
         )}
-        {gate === 'open' && <GameErrorBoundary><GameComponent
+        {gate === 'open' && painBefore === null && !isTestMode && (
+          <PainCheckIn phase="before" patientId={patientId || 'guest'} gameId={gameId} onDone={setPainBefore} />
+        )}
+        {gate === 'open' && (painBefore !== null || isTestMode) && <GameErrorBoundary><GameComponent
           onSessionEnd={handleSessionEnd}
           onBack={() => navigate('/games')}
           patientId={patientId || 'guest'}
           gameId={gameId}
           isTestMode={isTestMode}
         /></GameErrorBoundary>}
+        {pendingNav && (
+          <PainCheckIn
+            phase="after" before={painBefore} patientId={patientId || 'guest'} gameId={gameId}
+            onDone={(after) => navigate('/session-report', { state: { ...pendingNav.state, painBefore, painAfter: after } })}
+          />
+        )}
       </div>
     </div>
   );
