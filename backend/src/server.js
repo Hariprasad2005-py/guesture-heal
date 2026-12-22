@@ -28,12 +28,20 @@ const adminRoutes = require("./routes/admin");
 const telemetryRoutes = require("./routes/telemetryRoutes");
 
 const app = express();
+const BUILD_ID = process.env.RENDER_GIT_COMMIT || process.env.BUILD_ID || "local";
+
+// Keep this ahead of every middleware and route so Render logs prove which
+// process received a request, even when a later handler returns an error.
+app.use((req, res, next) => {
+  res.setHeader("X-GestureHeal-Build", BUILD_ID);
+  console.log(`[request] build=${BUILD_ID} pid=${process.pid} ${req.method} ${req.originalUrl}`);
+  next();
+});
 
 // ⚠️ CRITICAL FIX FOR RENDER: Trust the proxy so express-rate-limit works
 app.set('trust proxy', 1);
 
 // ─── Connect Database ─────────────────────────────────────────────────────────
-connectDB();
 
 // ─── Security Middleware ──────────────────────────────────────────────────────
 app.use(helmet());
@@ -67,10 +75,15 @@ if (process.env.NODE_ENV === "development") app.use(morgan("dev"));
 
 // ─── Health Check ─────────────────────────────────────────────────────────────
 app.get("/api/health", (_req, res) => {
-  res.json({ success: true, message: "GestureHeal API is running", timestamp: new Date() });
+  res.json({ success: true, message: "GestureHeal API is running", build: BUILD_ID, timestamp: new Date() });
 });
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
+console.log("AUTH ROUTES LOADED");
+console.log(
+  "Auth router stack:",
+  authRoutes.stack.map(r => r.route?.path).filter(Boolean)
+);
 app.use("/api/auth", authRoutes);
 app.use("/api/patients", patientRoutes);
 app.use("/api/sessions", sessionRoutes);
@@ -90,9 +103,28 @@ app.use(errorHandler);
 
 // ─── Start Server ─────────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 5000;
-const server = app.listen(PORT, () => {
-  console.log(`\n🚀 GestureHeal server running on port ${PORT} [${process.env.NODE_ENV}]`);
-});
+
+let server;
+
+async function startServer() {
+  try {
+    await connectDB();
+
+    console.log(`[startup] build=${BUILD_ID} pid=${process.pid} entry=${__filename}`);
+
+    server = app.listen(PORT, () => {
+      console.log(
+        `\n🚀 GestureHeal server running on port ${PORT} [${process.env.NODE_ENV}]`
+      );
+    });
+
+  } catch (error) {
+    console.error("❌ Server startup failed:", error);
+    process.exit(1);
+  }
+}
+
+startServer();
 
 // ─── Graceful Shutdown ──────────────────────────────────────────────────────
 async function gracefulShutdown(signal) {
@@ -122,3 +154,6 @@ process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
 process.on("SIGINT", () => gracefulShutdown("SIGINT"));
 
 module.exports = app;
+
+app.use((req,res,next)=>{console.log('[request]',req.method,req.originalUrl);next();});
+app.get('/api/build-check',(req,res)=>res.json({build:'85daf5a-debug'}));
